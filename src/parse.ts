@@ -93,7 +93,7 @@ export function parseHeader(md: string): { title: string; url: string | null; up
   const updated = head.match(/^Updated:\s*(\S+)/m)?.[1] ?? null;
   const summary = head
     .split("\n")
-    .filter((l) => l.trim() && !/^(#|URL:|Updated:|Publisher:)/.test(l))
+    .filter((l) => l.trim() && !/^(#|URL:|Updated:|Publisher:|\s*-\s+\[)/.test(l))
     .join("\n")
     .trim();
   return { title, url, updated, summary: unescapeMd(summary) };

@@ -57,15 +57,25 @@ export async function getText(pathOrUrl: string, opts: { noCache?: boolean } = {
   await acquire();
   try {
     for (let attempt = 0; attempt < 2; attempt++) {
-      const res = await fetch(url, {
-        headers: { "user-agent": USER_AGENT, accept: "text/markdown, application/json, text/plain, */*" },
-        redirect: "follow",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
+      let res: Response;
+      try {
+        res = await fetch(url, {
+          headers: { "user-agent": USER_AGENT, accept: "text/markdown, application/json, text/plain, */*" },
+          redirect: "follow",
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        });
+      } catch (err) {
+        // Erreur réseau ou timeout : une seule relance après 1 s.
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 1000));
+          continue;
+        }
+        throw new Error(`Réseau : ${url.pathname} injoignable (${(err as Error).message})`);
+      }
       const body = await res.text();
-      if (res.status === 429 || res.status === 503) {
-        const retryAfter = Number(res.headers.get("retry-after") ?? "0");
-        if (attempt === 0 && retryAfter > 0 && retryAfter <= 10) {
+      if (res.status === 429 || res.status >= 500) {
+        const retryAfter = Number(res.headers.get("retry-after") ?? "1") || 1;
+        if (attempt === 0 && retryAfter <= 10) {
           await new Promise((r) => setTimeout(r, retryAfter * 1000));
           continue;
         }
@@ -77,7 +87,7 @@ export async function getText(pathOrUrl: string, opts: { noCache?: boolean } = {
       cache.set(key, entry);
       return entry;
     }
-    throw new HttpError(429, `Limite de requêtes atteinte sur ${url.pathname}`);
+    throw new Error(`Échec après relance sur ${url.pathname}`);
   } finally {
     release();
   }

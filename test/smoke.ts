@@ -13,7 +13,7 @@ type Res = { content: { type: string; text?: string }[]; isError?: boolean };
 async function call(name: string, args: Record<string, unknown>) {
   const res = (await client.callTool({ name, arguments: args })) as Res;
   const text = res.content[0]?.text ?? "";
-  console.log(`\n== ${name} ${JSON.stringify(args)} ${res.isError ? "ERREUR" : "ok"}\n${text.slice(0, 700)}`);
+  console.log(`\n== ${name} ${JSON.stringify(args)} ${res.isError ? "ERREUR" : "ok"}\n${text.slice(0, res.isError ? 2000 : 400)}`);
   if (res.isError) process.exitCode = 1;
   return text;
 }
