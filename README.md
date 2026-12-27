@@ -107,3 +107,5 @@ Détails techniques (site public et API connectée) : [docs/reverse-engineering.
 
 
 Projet indépendant, sans lien avec Content Rewards. Il utilise ton propre compte, comme ton navigateur le ferait.
+
+Licence : [MIT](LICENSE).

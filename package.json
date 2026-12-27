@@ -32,5 +32,6 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/d3vex/contentrewards-mcp.git"
-  }
+  },
+  "license": "MIT"
 }
