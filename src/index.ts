@@ -9,6 +9,8 @@ import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import { getMarkdown, getText, HttpError } from "./http.ts";
+import { registerAccountTools } from "./account.ts";
+import { closeSession } from "./session.ts";
 import {
   type Campaign,
   campaignIdFrom,
@@ -83,12 +85,15 @@ function compact(c: Campaign) {
 
 export function buildServer(): McpServer {
   const server = new McpServer(
-    { name: "contentrewards", version: "0.1.0" },
+    { name: "contentrewards", version: "0.2.0" },
     {
       instructions:
-        "Lecture seule des données publiques de contentrewards.com (marketplace de campagnes de clipping/UGC payées aux vues). " +
+        "Accès à contentrewards.com (marketplace de campagnes de clipping/UGC payées aux vues). " +
         "Commence par list_campaigns ou find_campaigns, puis get_campaign pour le détail. search_site répond aux questions sur le fonctionnement (paiements, frais). " +
-        "Les montants sont avant frais ; le brief de la campagne sur le site fait foi. Aucune action de compte (rejoindre, soumettre) n'est possible.",
+        "Les montants sont avant frais ; le brief de la campagne sur le site fait foi. " +
+        "Outils connectés (compte de l'utilisateur) : account_status, my_campaigns, campaign_details, browse_campaigns_live, my_submissions, my_social_accounts, my_earnings. " +
+        "Actions sur le compte (join_campaign, apply_to_campaign, submit_clip, leave_campaign, delete_my_submission) : toujours obtenir l'accord explicite de l'utilisateur avant de passer confirm=true. " +
+        "Si la session manque ou a expiré, l'utilisateur doit lancer `npm run login` dans /code/agent_ia/mcp/contentrewards.",
     },
   );
 
@@ -287,6 +292,7 @@ export function buildServer(): McpServer {
     },
   );
 
+  registerAccountTools(server);
   return server;
 }
 
@@ -294,5 +300,9 @@ const isMain = !!process.argv[1] && import.meta.url === pathToFileURL(realpathSy
 if (isMain) {
   const transport = new StdioServerTransport();
   await buildServer().connect(transport);
+  const shutdown = () => void closeSession().finally(() => process.exit(0));
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
+  process.stdin.on("close", shutdown);
   console.error("contentrewards MCP prêt (stdio)");
 }

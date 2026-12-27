@@ -46,16 +46,63 @@ Format d'une campagne (`/c/campaigns/<uuid>.md`) : en-tête `# titre`, `URL:`,
   `setPartnerCodeLanding`, `setViewAsCreator`, `getMyAccountDeletion`, `keepMyAccount`, `commitLocale`.
   Leurs identifiants changent à chaque déploiement : inutilisables de façon stable.
 
-## Piste v2 : partie connectée (soumissions, gains, rejoindre une campagne)
+## Partie connectée (v0.2, cartographiée le 2026-12-24 dans Chrome connecté)
 
-Non faite : elle demande une session du compte de l'utilisateur. Procédure prévue
-(mode « manual » de RAE) :
+### Authentification
 
-1. `uv tool install "reverse-api-engineer[manual]"` puis `playwright install chromium`.
-2. Lancer `reverse-api-engineer`, mode manual, se connecter soi-même, parcourir
-   dashboard, campagne rejointe, soumission, gains ; fermer la fenêtre.
-3. Le HAR (`~/.reverse-api/runs/…/recording.har`, ignoré par git) montre les
-   appels RSC et server actions réels. En tirer des outils, avec la session lue
-   dans un `.env` local, jamais dans le code ni le vault.
-4. Les actions qui écrivent (soumettre un clip, rejoindre) restent à confirmer
-   par l'utilisateur à chaque appel.
+- Connexion Google → session portée par des **cookies httpOnly** sur `contentrewards.com`.
+  Ils ne sont pas lisibles par le JavaScript de la page (et l'extension Claude in Chrome
+  refuse de les lire, à juste titre). Le `cr_session` du localStorage n'est qu'un
+  identifiant d'analytics, pas un jeton.
+- Le navigateur appelle l'API en **relatif**, `/api/<service>/…`, avec les cookies.
+  Côté serveur, le proxy ajoute `Authorization: Bearer <jeton>` vers les services internes
+  (on voit `L(token) => {headers:{Authorization:`Bearer ${token}`}}` dans le client).
+- **Renouvellement** : pas de minuterie. Sur une réponse 401, le client appelle
+  `recoverSession()` → server action `refreshSession`, qui repose les cookies, puis
+  réessaie. Recharger une page de l'app a le même effet. Durées relevées le 2026-12-24 avec `account_status` (noms et expirations, jamais les valeurs) :
+  `__Host-cr-access-token` (+ `__Host-cr-access-token-refresh-at`, `__Host-cr-whop-id`) **24 h**,
+  renouvelé automatiquement ; `__Host-cr-session` **30 jours** ; `__Host-cr-device` ~13 mois ;
+  `__Host-cr-google-sign-in` quelques minutes (le temps de l'OAuth). En pratique : un
+  `npm run login` tient tant que la session de 30 jours n'a pas expiré.
+- Unités : dans `configuration`, `budget`, `payoutModel[].rate/minPayout/maxPayout` sont
+  en **centimes** ; les champs `*Cents` aussi. Le MCP renvoie des dollars.
+- Choix du MCP : **profil Chromium dédié** (`~/.local/share/contentrewards-mcp/profile`).
+  `npm run login` l'ouvre sans automatisation pour la connexion Google ; le serveur le
+  relance en headless (playwright-core) et exécute `fetch('/api/…')` dans une page du site.
+  Sur 401 : recharge `/c/campaigns`, réessaie une fois, sinon demande un nouveau login.
+  Le navigateur headless se ferme après 2 min d'inactivité pour libérer le profil.
+  `--password-store=basic` des deux côtés, sinon les cookies chiffrés sont illisibles.
+
+### Services et routes utilisés
+
+Client API = Hono RPC (`b.campaigns[":id"].join.$post(...)`), 11 services :
+analytics, application, auth, campaign, ledger, organization, partner, payments,
+platform, submission, user. Réponses `{success, data, pagination?}` ou
+`{success:false, error:{code, message, fields}}`.
+
+| Usage | Route |
+| --- | --- |
+| Moi | `GET /api/user/users/me` |
+| Campagnes rejointes | `GET /api/campaign/campaigns?joined=true&invited=true&status=active&limit=100` (curseur `pagination.nextCursor`) |
+| Détail complet (config, brief, règles, matériel) | `GET /api/campaign/campaigns/:id` |
+| Carte Discover (taux, topClips, topEarners, contentRequirements) | `GET /api/campaign/campaigns/discover/:id?ownRows=true` |
+| Discover connecté | `GET /api/campaign/campaigns/discover?limit=` |
+| Mes conditions de paiement | `GET /api/submission/campaigns/:id/my-payout-terms` |
+| Avertissement marque | `GET /api/campaign/campaigns/:id/disclaimers/live` |
+| Mes candidatures | `GET /api/campaign/campaigns/applications/me` |
+| Mes soumissions | `GET /api/submission/submissions?limit=&cursor=&campaignId=` |
+| Compteurs | `GET /api/submission/submissions/counts` |
+| Gains | `GET /api/submission/payouts/creator-history?window=recent\|full` |
+| Comptes sociaux | `GET /api/user/social-media-accounts?userId=` |
+| **Rejoindre** | `POST /api/campaign/campaigns/:id/join` (option `?source=`) |
+| **Quitter** | `DELETE /api/campaign/campaigns/:id/join` |
+| **Candidater** | `POST /api/campaign/campaigns/:id/apply` `{socialAccountIds, …}` |
+| **Soumettre un clip** | `POST /api/submission/submissions` `{campaignId, url, submissionDraftId?}` |
+| **Supprimer sa soumission** | `DELETE /api/submission/submissions/:id/own` |
+
+Refusées au compte créateur (403) : `/campaigns/:id/daily-history`, `/campaigns/:id/resources`.
+« Campagnes quittées » n'existe pas dans le site : le MCP les déduit des soumissions
+dont la campagne n'est plus dans la liste des campagnes rejointes.
+
+Table complète des ~730 routes : régénérable depuis le chunk du client API
+(`/c/_next/static/chunks/*` qui contient `createSubmission:`), script dans l'historique de session.

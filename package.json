@@ -1,6 +1,6 @@
 {
   "name": "contentrewards-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Serveur MCP local (stdio) pour lire les campagnes et contenus publics de contentrewards.com",
   "type": "module",
   "private": true,
@@ -12,6 +12,8 @@
   },
   "scripts": {
     "start": "node src/index.ts",
+    "login": "node src/login.ts",
+    "smoke:account": "node test/smoke-account.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.ts",
     "smoke": "node test/smoke.ts",
@@ -19,6 +21,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "playwright-core": "^1.66.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
