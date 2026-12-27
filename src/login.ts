@@ -4,16 +4,25 @@
 // pour que la connexion Google ne soit pas bloquée. Fermer la fenêtre termine.
 
 import { spawn } from "node:child_process";
-import { CHROME_PATH, PROFILE_DIR, ensureProfileDir } from "./session.ts";
+import { PROFILE_DIR, chromePath, ensureProfileDir } from "./session.ts";
 
 ensureProfileDir();
+let browser: string;
+try {
+  browser = chromePath();
+} catch (e) {
+  console.error((e as Error).message);
+  process.exit(1);
+}
+console.log(`Navigateur : ${browser}`);
 console.log(`Profil : ${PROFILE_DIR}`);
 console.log("Connecte-toi avec Google dans la fenêtre qui s'ouvre, vérifie que tu vois tes campagnes, puis ferme la fenêtre.");
 
 const child = spawn(
-  CHROME_PATH,
+  browser,
   [
     `--user-data-dir=${PROFILE_DIR}`,
+    // Sous Linux, stocke la clé des cookies dans le profil (même réglage en headless).
     "--password-store=basic",
     "--no-first-run",
     "--no-default-browser-check",

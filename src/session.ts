@@ -9,18 +9,75 @@
 // Aucun jeton n'est lu, copié ni écrit par ce code.
 
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { existsSync, mkdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { chromium, type BrowserContext, type Page } from "playwright-core";
 
-export const PROFILE_DIR =
-  process.env.CR_PROFILE_DIR ?? join(process.env.XDG_DATA_HOME ?? join(homedir(), ".local/share"), "contentrewards-mcp/profile");
-export const CHROME_PATH = process.env.CR_CHROME_PATH ?? "/usr/bin/chromium";
+export class AuthError extends Error {}
+
+/** Dossier du projet (là où lancer `npm run login`). */
+export const PROJECT_DIR = dirname(dirname(fileURLToPath(import.meta.url)));
+export const LOGIN_HINT = `lancer \`npm run login\` dans ${PROJECT_DIR}`;
+
+/** Dossier de données de l'utilisateur, selon le système. */
+function dataDir(): string {
+  if (process.platform === "win32") return process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local");
+  if (process.platform === "darwin") return join(homedir(), "Library", "Application Support");
+  return process.env.XDG_DATA_HOME ?? join(homedir(), ".local", "share");
+}
+
+export const PROFILE_DIR = process.env.CR_PROFILE_DIR ?? join(dataDir(), "contentrewards-mcp", "profile");
+
+/** Emplacements habituels de Chrome, Chromium, Brave et Edge. */
+function browserCandidates(): string[] {
+  if (process.platform === "darwin") {
+    return [
+      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      "/Applications/Chromium.app/Contents/MacOS/Chromium",
+      "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+      "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    ];
+  }
+  if (process.platform === "win32") {
+    const roots = [process.env.PROGRAMFILES, process.env["PROGRAMFILES(X86)"], process.env.LOCALAPPDATA].filter(
+      (r): r is string => Boolean(r),
+    );
+    const rel = [
+      "Google\\Chrome\\Application\\chrome.exe",
+      "Chromium\\Application\\chrome.exe",
+      "BraveSoftware\\Brave-Browser\\Application\\brave.exe",
+      "Microsoft\\Edge\\Application\\msedge.exe",
+    ];
+    return roots.flatMap((r) => rel.map((x) => join(r, x)));
+  }
+  return [
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+    "/usr/bin/google-chrome",
+    "/usr/bin/google-chrome-stable",
+    "/usr/bin/brave-browser",
+    "/usr/bin/microsoft-edge",
+    "/snap/bin/chromium",
+  ];
+}
+
+/** Navigateur à utiliser : CR_CHROME_PATH, sinon le premier trouvé. */
+export function chromePath(): string {
+  const forced = process.env.CR_CHROME_PATH;
+  if (forced) return forced;
+  const found = browserCandidates().find((p) => existsSync(p));
+  if (!found) {
+    throw new AuthError(
+      "Aucun navigateur Chrome/Chromium trouvé. Installe Chrome ou Chromium, ou indique son chemin dans la variable CR_CHROME_PATH.",
+    );
+  }
+  return found;
+}
 const ORIGIN = "https://contentrewards.com";
 const IDLE_CLOSE_MS = 2 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 30_000;
 
-export class AuthError extends Error {}
 export class ApiError extends Error {
   status: number;
   code: string | undefined;
@@ -59,11 +116,11 @@ async function getPage(): Promise<Page> {
   if (starting) return starting;
   starting = (async () => {
     if (!existsSync(PROFILE_DIR)) {
-      throw new AuthError("Pas encore connecté : lance `npm run login` dans le dossier du MCP et connecte-toi avec Google.");
+      throw new AuthError(`Pas encore connecté : ${LOGIN_HINT}, puis se connecter avec Google.`);
     }
     try {
       ctx = await chromium.launchPersistentContext(PROFILE_DIR, {
-        executablePath: CHROME_PATH,
+        executablePath: chromePath(),
         headless: true,
         // Même magasin de clés que `npm run login`, sinon les cookies chiffrés sont illisibles.
         args: ["--password-store=basic"],
@@ -125,7 +182,7 @@ export async function api<T = unknown>(method: string, service: string, route: s
     res = await rawFetch(p, method, path, opts.json);
     if (res.status === 401) {
       await closeSession();
-      throw new AuthError("Session expirée : relance `npm run login` et reconnecte-toi avec Google.");
+      throw new AuthError(`Session expirée : ${LOGIN_HINT}, puis se reconnecter avec Google.`);
     }
   }
 

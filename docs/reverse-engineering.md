@@ -66,7 +66,7 @@ Format d'une campagne (`/c/campaigns/<uuid>.md`) : en-tête `# titre`, `URL:`,
   `npm run login` tient tant que la session de 30 jours n'a pas expiré.
 - Unités : dans `configuration`, `budget`, `payoutModel[].rate/minPayout/maxPayout` sont
   en **centimes** ; les champs `*Cents` aussi. Le MCP renvoie des dollars.
-- Choix du MCP : **profil Chromium dédié** (`~/.local/share/contentrewards-mcp/profile`).
+- Choix du MCP : **profil Chromium dédié** (dans le dossier de données de l'utilisateur, voir le README).
   `npm run login` l'ouvre sans automatisation pour la connexion Google ; le serveur le
   relance en headless (playwright-core) et exécute `fetch('/api/…')` dans une page du site.
   Sur 401 : recharge `/c/campaigns`, réessaie une fois, sinon demande un nouveau login.

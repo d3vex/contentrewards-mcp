@@ -1,14 +1,14 @@
 {
   "name": "contentrewards-mcp",
   "version": "0.2.0",
-  "description": "Serveur MCP local (stdio) pour lire les campagnes et contenus publics de contentrewards.com",
+  "description": "Serveur MCP local (stdio) pour contentrewards.com : campagnes, brief et exemples, mes campagnes, inscription et soumission de clips",
   "type": "module",
   "private": true,
   "bin": {
     "contentrewards-mcp": "src/index.ts"
   },
   "engines": {
-    "node": ">=23.6"
+    "node": ">=22.18"
   },
   "scripts": {
     "start": "node src/index.ts",
@@ -17,7 +17,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.ts",
     "smoke": "node test/smoke.ts",
-    "inspect": "npx @modelcontextprotocol/inspector node src/index.ts"
+    "inspect": "npx @modelcontextprotocol/inspector node src/index.ts",
+    "setup:claude": "node scripts/add-to-claude.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
@@ -27,5 +28,9 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "typescript": "^7.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/d3vex/contentrewards-mcp.git"
   }
 }

@@ -1,8 +1,9 @@
 // Test de bout en bout : lance le serveur en stdio et appelle chaque outil sur le vrai site.
+import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
-const transport = new StdioClientTransport({ command: process.execPath, args: [new URL("../src/index.ts", import.meta.url).pathname] });
+const transport = new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL("../src/index.ts", import.meta.url))] });
 const client = new Client({ name: "smoke", version: "0" });
 await client.connect(transport);
 

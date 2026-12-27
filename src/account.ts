@@ -4,7 +4,7 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { api, ApiError, AuthError, cookieSummary } from "./session.ts";
+import { api, ApiError, AuthError, LOGIN_HINT, cookieSummary } from "./session.ts";
 
 // Les réponses de l'API sont du JSON non typé.
 type J = any;
@@ -100,7 +100,7 @@ export function registerAccountTools(server: McpServer): void {
       title: "État de la connexion",
       description:
         "Vérifie la session Content Rewards du MCP : utilisateur connecté, compteurs de soumissions, et cookies de session (noms et dates d'expiration, jamais les valeurs). " +
-        "Si la session manque ou a expiré, dire à l'utilisateur de lancer `npm run login` dans /code/agent_ia/mcp/contentrewards.",
+        `Si la session manque ou a expiré, dire à l'utilisateur de ${LOGIN_HINT}.`,
       inputSchema: {},
       annotations: READ,
     },

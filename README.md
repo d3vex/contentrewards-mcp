@@ -28,40 +28,82 @@ clipping/UGC payées aux vues. Lecture publique sans compte, et outils connecté
 
 ## Installation
 
-Node 23.6+ (exécute le TypeScript directement, sans build).
+Il faut :
+- **Node.js 22.18 ou plus récent** (il exécute le TypeScript directement, sans build) ;
+- **Google Chrome, Chromium, Brave ou Edge** installé (détecté tout seul sur Linux, macOS et Windows) ;
+- un compte contentrewards.com, seulement pour les outils connectés.
 
 ```bash
+git clone https://github.com/d3vex/contentrewards-mcp.git
+cd contentrewards-mcp
 npm install
-npm test          # tests de parsing
-npm run smoke     # appelle chaque outil sur le vrai site
+npm run setup:claude   # déclare le serveur dans Claude Code, pour tous tes projets
 ```
 
-Claude Code : le fichier `.mcp.json` du projet déclare le serveur. Pour l'avoir partout :
+Redémarre ensuite Claude Code (ou tape `/mcp`). `npm run setup:claude -- project` le déclare
+seulement pour le projet courant. Le serveur tourne depuis le dossier cloné : ne le déplace pas
+après coup, ou relance `npm run setup:claude`.
 
-```bash
-claude mcp add contentrewards -s user -- node /code/agent_ia/mcp/contentrewards/src/index.ts
+### Autres clients MCP (Claude Desktop, Cursor…)
+
+Ajoute dans leur configuration, avec le chemin absolu de ton clone :
+
+```json
+{
+  "mcpServers": {
+    "contentrewards": {
+      "command": "node",
+      "args": ["/chemin/vers/contentrewards-mcp/src/index.ts"]
+    }
+  }
+}
 ```
 
-Inspecteur MCP : `npm run inspect`.
-
-## Connexion
+## Connexion (outils connectés)
 
 ```bash
 npm run login
 ```
 
-Ouvre un Chromium avec un profil réservé au MCP (`~/.local/share/contentrewards-mcp/profile`).
-Connecte-toi avec Google, vérifie que tes campagnes s'affichent, ferme la fenêtre. Le site
-renouvelle la session tout seul ; si elle finit par expirer, les outils le disent : relancer
-`npm run login`. Aucun jeton n'est copié ni stocké dans le dépôt.
+Ouvre ton navigateur avec un profil réservé au MCP, séparé de ton profil habituel. Connecte-toi
+(Google ou autre), vérifie que tes campagnes s'affichent, puis ferme la fenêtre. Le MCP réutilise
+ensuite ce profil en arrière-plan. Le site renouvelle la session tout seul (environ 30 jours) ; si
+elle expire, les outils le disent et il suffit de relancer `npm run login`. Aucun jeton n'est
+copié : la session reste dans le profil, sur ta machine.
 
-Test des outils connectés, en lecture seule : `npm run smoke:account`.
+Emplacement du profil :
+
+| Système | Dossier |
+| --- | --- |
+| Linux | `~/.local/share/contentrewards-mcp/profile` (ou `$XDG_DATA_HOME`) |
+| macOS | `~/Library/Application Support/contentrewards-mcp/profile` |
+| Windows | `%LOCALAPPDATA%\contentrewards-mcp\profile` |
+
+### Variables d'environnement
+
+| Variable | Rôle |
+| --- | --- |
+| `CR_CHROME_PATH` | chemin du navigateur, si la détection ne le trouve pas |
+| `CR_PROFILE_DIR` | autre dossier de profil |
+
+## Développement
+
+```bash
+npm test               # tests de parsing
+npm run typecheck
+npm run smoke          # appelle chaque outil public sur le vrai site
+npm run smoke:account  # outils connectés, en lecture seule
+npm run inspect        # inspecteur MCP
+```
 
 ## Limites
 
 - Les actions sur le compte exigent `confirm=true` : l'agent doit d'abord demander ton accord.
-- Le profil Chromium du MCP ne peut pas être ouvert deux fois : fermer la fenêtre de login avant d'utiliser les outils.
+- Un seul processus peut utiliser le profil à la fois : ferme la fenêtre de login avant d'utiliser les outils. Deux sessions Claude Code qui appellent les outils connectés en même temps se gênent ; le navigateur se libère après 2 min sans appel.
 - Montants avant frais (10 % côté créateur en général) ; le brief de la campagne fait foi.
 - `find_campaigns` lit une page par campagne : garder `max_scan` raisonnable.
 
-Détails techniques et piste v2 (partie connectée) : [docs/reverse-engineering.md](docs/reverse-engineering.md).
+Détails techniques (site public et API connectée) : [docs/reverse-engineering.md](docs/reverse-engineering.md).
+
+
+Projet indépendant, sans lien avec Content Rewards. Il utilise ton propre compte, comme ton navigateur le ferait.

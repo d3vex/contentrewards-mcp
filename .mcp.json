@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "contentrewards": {
-      "command": "node",
-      "args": ["/code/agent_ia/mcp/contentrewards/src/index.ts"]
-    }
-  }
-}

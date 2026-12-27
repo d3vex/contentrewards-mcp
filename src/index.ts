@@ -10,7 +10,7 @@ import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import { getMarkdown, getText, HttpError } from "./http.ts";
 import { registerAccountTools } from "./account.ts";
-import { closeSession } from "./session.ts";
+import { LOGIN_HINT, closeSession } from "./session.ts";
 import {
   type Campaign,
   campaignIdFrom,
@@ -93,7 +93,7 @@ export function buildServer(): McpServer {
         "Les montants sont avant frais ; le brief de la campagne sur le site fait foi. " +
         "Outils connectés (compte de l'utilisateur) : account_status, my_campaigns, campaign_details, browse_campaigns_live, my_submissions, my_social_accounts, my_earnings. " +
         "Actions sur le compte (join_campaign, apply_to_campaign, submit_clip, leave_campaign, delete_my_submission) : toujours obtenir l'accord explicite de l'utilisateur avant de passer confirm=true. " +
-        "Si la session manque ou a expiré, l'utilisateur doit lancer `npm run login` dans /code/agent_ia/mcp/contentrewards.",
+        `Si la session manque ou a expiré, l'utilisateur doit ${LOGIN_HINT}.`,
     },
   );
 
